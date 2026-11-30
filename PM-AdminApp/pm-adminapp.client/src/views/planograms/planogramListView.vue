@@ -33,6 +33,8 @@ const selectedPlanograms = ref<searchPlanogramInfo[]>([])
 const selectedRegion = ref()
 const selectedCountry = ref()
 const selectedStatus = ref()
+const selectedStandType = ref()
+const standTypes = ref<{ name: string }[]>([])
 
 const brand = storeToRefs(brandStore).activeBrand
 
@@ -40,6 +42,7 @@ const filters = ref({
   global: { value: null, matchMode: FilterMatchMode.CONTAINS },
   name: { value: null, matchMode: FilterMatchMode.STARTS_WITH },
   standTypeName: { value: null, matchMode: FilterMatchMode.STARTS_WITH },
+  parentStandTypeName: { value: null, matchMode: FilterMatchMode.STARTS_WITH },
   statusName: { value: null, matchMode: FilterMatchMode.STARTS_WITH },
   regionId: { value: null, matchMode: FilterMatchMode.EQUALS },
   countryId: { value: null, matchMode: FilterMatchMode.EQUALS },
@@ -113,7 +116,14 @@ onMounted(async () => {
     .searchPlanograms(filter)
     .then((response) => {
       planograms.value = response
-      console.log('Planograms loaded', planograms.value)
+      for (let p of response) {
+        if (
+          p.parentStandTypeName &&
+          !standTypes.value.some((st) => st.name === p.parentStandTypeName)
+        ) {
+          standTypes.value.push({ name: p.parentStandTypeName })
+        }
+      }
     })
     .catch((error) => {
       console.error('Error loading planograms', error)
@@ -189,6 +199,12 @@ function onStatusChange() {
   }
 }
 
+function onStandTypeChange() {
+  if (selectedStandType.value) {
+    filters.value.standTypeName.value = selectedStandType.value
+  }
+}
+
 async function clearFilters() {
   selectedRegion.value = null
   selectedCountry.value = null
@@ -196,6 +212,7 @@ async function clearFilters() {
   filters.value.statusName.value = selectedStatus.value
   filters.value.countryId.value = selectedCountry.value
   filters.value.regionId.value = selectedRegion.value
+  filters.value.standTypeName.value = selectedStandType.value
 
   countries.value = []
   let filter = new PlanogramFilter()
@@ -383,6 +400,16 @@ function editPlanogram(planogram: searchPlanogramInfo) {
             class="mr-2"
           />
 
+          <Select
+            v-model="selectedStandType"
+            :options="standTypes ?? []"
+            @change="onStandTypeChange"
+            option-label="name"
+            option-value="name"
+            placeholder="Select a stand type"
+            class="mr-2"
+          />
+
           <Button
             type="button"
             icon="pi pi-filter-slash"
@@ -455,24 +482,20 @@ function editPlanogram(planogram: searchPlanogramInfo) {
             />
           </template>
         </Column>
+        <Column
+          field="parentStandTypeName"
+          header="Parent Stand Type"
+          sortable
+          style="min-width: 7rem"
+        >
+          <template #body="{ data }">
+            <span>{{ data.parentStandTypeName }}</span>
+          </template>
+        </Column>
         <Column field="statusName" header="Status" :showFilterMenu="false" style="min-width: 6rem">
           <template #body="{ data }">
             <Tag :value="data.statusName" :severity="getStatusSeverity(data.statusName)" />
           </template>
-          <!-- <template #filter="{ filterModel, filterCallback }">
-            <Select
-              v-model="filterModel.value"
-              @change="filterCallback()"
-              :options="statuses"
-              placeholder="Select One"
-              style="min-width: 12rem"
-              :showClear="true"
-            >
-              <template #option="slotProps">
-                <Tag :value="slotProps.option" :severity="getStatusSeverity(slotProps.option)" />
-              </template>
-            </Select>
-          </template> -->
         </Column>
         <Column field="dateCreated" header="Created At" sortable style="min-width: 6rem">
           <template #body="slotProps">

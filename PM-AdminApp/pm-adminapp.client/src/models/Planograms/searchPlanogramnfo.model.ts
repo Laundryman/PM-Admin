@@ -11,6 +11,7 @@ export class searchPlanogramInfo {
   statusId!: number
   planogramPreviewSrc!: string
   standId!: number
+  parentStandTypeName!: string
   standTypeName!: string
   standName!: string
   standHeight!: number
