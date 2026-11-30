@@ -62,12 +62,10 @@ const resolver = ref(
   zodResolver(
     z.object({
       country: z.array(z.number(), { message: 'Country is required.' }),
-      clusterName: z
-        .string()
-        .regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]+$/u, {
-          message:
-            'Cluster name is required and can only contain alphanumeric characters plus some special characters..',
-        }),
+      clusterName: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]+$/u, {
+        message:
+          'Cluster name is required and can only contain alphanumeric characters plus some special characters..',
+      }),
 
       // layoutPartNumber: z.string().min(1, { message: 'Layout part number is required.' }),
       region: z.array(z.number(), { message: 'Region is required.' }),
@@ -287,6 +285,11 @@ function clearCountrySelection() {
   // userModel.value.countries = []
   // userModel.value.countriesList = ''
 }
+
+const textFieldInputTooltip = `<div class="flex items-center">
+  <span>Text fields can only contain alphanumeric characters plus some special characters.</span>
+  <div class="ml-2">! @ # $ £ & ( ) - _ \` . + , ' </div>
+  </div>`
 </script>
 
 <template>
@@ -388,6 +391,7 @@ function clearCountrySelection() {
               <div class="form-group">
                 <label for="planogramName">Cluster Name:</label>
                 <InputText
+                  v-tooltip="{ value: textFieldInputTooltip, escape: false }"
                   name="clusterName"
                   id="clusterName"
                   type="text"

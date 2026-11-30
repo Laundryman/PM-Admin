@@ -426,10 +426,10 @@ async function onChildCategoryChange() {
 
 
 const baseSchema = z.object({
-  name: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]+$/u, {
+  name: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]+$/u, {
     message: 'Name is required and can only contain alphanumeric characters plus some special characters.',
   }),
-  fullDescription: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]+$/u, {
+  fullDescription: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]+$/u, {
     message: 'Description is required and can only contain alphanumeric characters plus some special characters..',
   }),
   msregions: z.array(z.number()).min(1, { message: 'At least one region is required.' }),
@@ -611,7 +611,7 @@ function onCancel() {
 
 const textFieldInputTooltip = `<div class="flex items-center">
   <span>Text fields can only contain alphanumeric characters plus some special characters.</span>
-  <div class="ml-2">! @ # $ £ & ( ) - _ \` . + , </div>
+  <div class="ml-2">! @ # $ £ & ( ) - _ \` . + , ' </div>
   </div>`
 </script>
 

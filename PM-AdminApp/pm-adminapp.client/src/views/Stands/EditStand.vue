@@ -236,6 +236,7 @@ onMounted(async () => {
     standform.value.setFieldValue('cols', standStore.stand.cols)
     standform.value.setFieldValue('rows', standStore.stand.rows)
     standform.value.setFieldValue('horizontalPitchSize', standStore.stand.horizontalPitchSize)
+    standform.value.setFieldValue('horizontalPitchCount', standStore.stand.horizontalPitchCount)
     colsCount.value = standStore.stand.cols ?? 0
     rowsCount.value = standStore.stand.rows ?? 0
   }
@@ -625,24 +626,46 @@ async function scrollToFirstError() {
 
 async function validateLayout() {
   //col validation
-  const cols = colsTable.value ?? []
-  for (const col of cols) {
-    if (!col.width || col.width == 0) {
-      let colField = standform.value.fields['cols']
-      colField.states.invalid = true
-      colField.states.error = {
-        message: `Column at position ${col.position} must have a width greater than 0.`,
+  let validLayout = true
+  if (standModel.value.layoutStyle == 1 || standModel.value.layoutStyle == 3) {
+    const cols = colsTable.value ?? []
+    for (const col of cols) {
+      if (!col.width || col.width == 0) {
+        let colField = standform.value.fields['cols']
+        colField.states.invalid = true
+        colField.states.error = {
+          message: `Column at position ${col.position} must have a width greater than 0.`,
+        }
+        toast.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: `Column at position ${col.position} must have a width greater than 0.`,
+          life: 5000,
+        })
+        validLayout = false
       }
-      toast.add({
-        severity: 'error',
-        summary: 'Error',
-        detail: `Column at position ${col.position} must have a width greater than 0.`,
-        life: 5000,
-      })
-      return false
     }
   }
 
+  if (standModel.value.layoutStyle == 2) {
+    const horizontalPitchCountField = standform.value.fields['horizontalPitchCount']
+    if (!standModel.value.horizontalPitchCount || standModel.value.horizontalPitchCount == 0) {
+      horizontalPitchCountField.states.invalid = true
+      horizontalPitchCountField.states.error = {
+        message: `Horizontal pitch count must be greater than 0 for the selected layout style.`,
+      }
+      validLayout = false
+    }
+
+    const horizontalPitchSizeField = standform.value.fields['horizontalPitchSize']
+    if (!standModel.value.horizontalPitchSize || standModel.value.horizontalPitchSize == 0) {
+      horizontalPitchSizeField.states.invalid = true
+      horizontalPitchSizeField.states.error = {
+        message: `Horizontal pitch size must be greater than 0 for the selected layout style.`,
+      }
+      validLayout = false
+    }
+  }
   //row validation
   if (standModel.value.layoutStyle == 1) {
     const rows = rowsTable.value ?? []
@@ -655,7 +678,7 @@ async function validateLayout() {
           message: `Row at position ${row.position} must have a height greater than 0.`,
         }
 
-        return false
+        validLayout = false
       }
     }
   }
@@ -670,16 +693,23 @@ async function validateLayout() {
       message: `Pitch size must be greater than 0 for the selected layout style.`,
     }
 
-    return false
+    validLayout = false
   }
-  return true
+
+  return validLayout
 }
 async function onFormSubmit({ valid, states }: FormSubmitEvent) {
   // await AddColumnsAndRowsToModel()
   //need to validate the cols have proper widths
   const colsValid = await validateLayout()
   if (!valid || !colsValid) {
-    const layoutFields = new Set(['cols', 'rows', 'shelfIncrement'])
+    const layoutFields = new Set([
+      'cols',
+      'rows',
+      'shelfIncrement',
+      'horizontalPitchCount',
+      'horizontalPitchSize',
+    ])
     const detailsInvalid = Object.entries(states).some(
       ([field, state]) => !layoutFields.has(field) && state.invalid,
     )
@@ -785,6 +815,11 @@ async function updateUprightWidth(newUpright: Upright, columnPosition: number) {
 function onCancel() {
   router.back()
 }
+
+const textFieldInputTooltip = `<div class="flex items-center">
+  <span>Text fields can only contain alphanumeric characters plus some special characters.</span>
+  <div class="ml-2">! @ # $ £ & ( ) - _ \` . + , ' </div>
+  </div>`
 </script>
 
 <template>
@@ -872,6 +907,7 @@ function onCancel() {
                         <div class="flex flex-col gap-1">
                           <label for="name">Stand Name:</label>
                           <InputText
+                            v-tooltip.bottom="{ value: textFieldInputTooltip, escape: false }"
                             v-model="standModel.name"
                             name="name"
                             :value="standModel.name"
@@ -1446,15 +1482,15 @@ function onCancel() {
                         <div v-if="standModel.layoutStyle == 2">
                           <div class="grid grid-cols-4 gap-10">
                             <div class="flex flex-col gap-1">
-                              <label for="cols">No. Pitches:</label>
+                              <label for="horizontalPitchCount">No. Pitches:</label>
                               <InputNumber
-                                name="cols"
+                                name="horizontalPitchCount"
                                 placeholder="No. Pitches"
                                 fluid
                                 v-model="standModel.horizontalPitchCount"
                               />
                             </div>
-
+                            <div class="flex flex-col gap-1"></div>
                             <div class="flex flex-col gap-1">
                               <label for="horizontalPitchSize">Pitch Size:</label>
                               <InputNumber
@@ -1463,6 +1499,26 @@ function onCancel() {
                                 fluid
                                 v-model="standModel.horizontalPitchSize"
                               />
+                            </div>
+                          </div>
+                          <div class="grid grid-cols-4 gap-10">
+                            <div class="flex flex-col col-span-2 gap-1">
+                              <Message
+                                v-if="$form.horizontalPitchCount?.invalid"
+                                severity="error"
+                                size="small"
+                                variant="simple"
+                                >{{ $form.horizontalPitchCount.error?.message }}</Message
+                              >
+                            </div>
+                            <div class="flex flex-col col-span-2 gap-1">
+                              <Message
+                                v-if="$form.horizontalPitchSize?.invalid"
+                                severity="error"
+                                size="small"
+                                variant="simple"
+                                >{{ $form.horizontalPitchSize.error?.message }}</Message
+                              >
                             </div>
                           </div>
                         </div>

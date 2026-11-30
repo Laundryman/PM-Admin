@@ -675,23 +675,23 @@ function updateDateCreated(evnt: any) {
 /////////////////////////////////////////////////////
 
 const baseSchema = z.object({
-  name: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]+$/u, {
+  name: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]+$/u, {
     message:
       'Name is required and can only contain alphanumeric characters plus some special characters.',
   }),
-  description: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]+$/u, {
+  description: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]+$/u, {
     message:
       'Description is required and can only contain alphanumeric characters plus some special characters..',
   }),
 
-  partNumber: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]+$/u, {
+  partNumber: z.string().regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]+$/u, {
     message:
       'Part Number is required and can only contain alphanumeric characters plus some special characters..',
   }),
   altPartNumber: z.optional(
     z
       .string()
-      .regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]*$/u, {
+      .regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]*$/u, {
         message:
           'Alt Part Number can only contain alphanumeric characters plus some special characters..',
       })
@@ -700,7 +700,7 @@ const baseSchema = z.object({
   customerReference: z.optional(
     z
       .string()
-      .regex(/^[\p{L}0-9 !@#$£&()\-_`.+,"]*$/u, {
+      .regex(/^[\p{L}0-9 !@#$£&()\-_`.+',"]*$/u, {
         message:
           'Customer Reference can only contain alphanumeric characters plus some special characters..',
       })
@@ -776,7 +776,7 @@ function onCancel() {
 }
 const textFieldInputTooltip = `<div class="flex items-center">
   <span>Text fields can only contain alphanumeric characters plus some special characters.</span>
-  <div class="ml-2">! @ # $ £ & ( ) - _ \` . + , </div>
+  <div class="ml-2">! @ # $ £ & ( ) - _ \` . + , ' </div>
   </div>`
 </script>
 <style>

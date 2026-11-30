@@ -81,7 +81,7 @@ export default {
         return response
       })
       .catch((err) => {
-        console.error('Error fetching stand:', err)
+        console.log('Error fetching stand:', err)
         throw err
       })
     return response.data
@@ -97,7 +97,7 @@ export default {
         return response
       })
       .catch((err) => {
-        console.error('Error saving stand:', err)
+        console.log('Error saving stand:', err)
         throw err
       })
     return response.data
@@ -113,7 +113,7 @@ export default {
         return response
       })
       .catch((err) => {
-        console.error('Error creating stand:', err)
+        console.log('Error creating stand:', err)
         throw err
       })
     return response.data
