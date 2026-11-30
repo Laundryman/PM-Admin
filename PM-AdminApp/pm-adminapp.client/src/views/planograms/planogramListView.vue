@@ -201,7 +201,7 @@ function onStatusChange() {
 
 function onStandTypeChange() {
   if (selectedStandType.value) {
-    filters.value.standTypeName.value = selectedStandType.value
+    filters.value.parentStandTypeName.value = selectedStandType.value
   }
 }
 
@@ -212,7 +212,7 @@ async function clearFilters() {
   filters.value.statusName.value = selectedStatus.value
   filters.value.countryId.value = selectedCountry.value
   filters.value.regionId.value = selectedRegion.value
-  filters.value.standTypeName.value = selectedStandType.value
+  filters.value.parentStandTypeName.value = selectedStandType.value
 
   countries.value = []
   let filter = new PlanogramFilter()
