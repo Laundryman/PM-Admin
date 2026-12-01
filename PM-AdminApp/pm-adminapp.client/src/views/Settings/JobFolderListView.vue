@@ -14,7 +14,7 @@ import { useBrandStore } from '@/stores/brandStore'
 import { useSystemStore } from '@/stores/systemStore'
 
 import JobForm from '@/components/Forms/JobForm.component.vue'
-import { FilterMatchMode } from '@primevue/core/api/'
+import { FilterMatchMode } from '@primevue/core/api'
 import type { FormInstance } from '@primevue/forms'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'primevue/usetoast'

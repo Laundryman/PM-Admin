@@ -2813,6 +2813,21 @@ function showToast(event: any) {
   let severity = event.severity
   toast.add({ severity: severity, summary: message, life: 3000 })
 }
+
+function closePlanogram() {
+  // Perform any necessary cleanup before closing the planogram.
+  if (planogramStore.dirty) {
+    const confirmLeave = window.confirm(
+      'You have unsaved changes. Are you sure you want to leave this page?',
+    )
+    if (!confirmLeave) {
+      return
+    }
+  }
+  planogramStore.dirty = false // Reset dirty state if user confirms navigation
+  planogramService.value.unlock(planogramStore.planogram.id)
+  router.push({ name: 'clusters' })
+}
 </script>
 
 <template>
@@ -2831,6 +2846,9 @@ function showToast(event: any) {
           Shelf <span class="count"></span>
           <div class="joint-widget joint-theme-planx-dark" data-type="divider"></div>
         </div>
+      </div>
+      <div class="action justify-end">
+        <Button v-on:click="closePlanogram" label="Close" icon="pi pi-times" class="mr-2" />
       </div>
     </div>
     <toolbar-component

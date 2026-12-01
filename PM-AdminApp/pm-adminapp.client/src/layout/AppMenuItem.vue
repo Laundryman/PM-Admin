@@ -113,7 +113,7 @@ function checkActiveRoute(item: any) {
         <app-menu-item
           v-for="(child, i) in item.items"
           :key="child"
-          :index="i"
+          :index="Number(i)"
           :item="child"
           :parentItemKey="itemKey"
           :root="false"
