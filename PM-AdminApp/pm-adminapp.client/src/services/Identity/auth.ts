@@ -2,6 +2,7 @@ import { config, scopes } from '@/config/auth'
 import type {
   AccountInfo,
   AuthenticationResult,
+  EventMessage,
   PopupRequest,
   SilentRequest,
 } from '@azure/msal-browser'
@@ -18,6 +19,13 @@ export type MaybeAccount = AccountInfo | null
  * MSAL instance
  */
 export const msal = new PublicClientApplication(config)
+const callbackId = msal.addEventCallback((message: EventMessage) => {
+  // Update UI or interact with EventMessage here
+  //if (message.eventType === EventType.LOGIN_SUCCESS) {
+  console.log('message.eventType: ', message.eventType)
+  console.log(message.payload)
+  //}
+})
 // msal.initialize()
 /**
  * Auth service

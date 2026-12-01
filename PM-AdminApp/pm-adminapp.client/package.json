@@ -15,7 +15,7 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
-    "@azure/msal-browser": "^5.30.0",
+    "@azure/msal-browser": "4.30.0",
     "@joint/layout-directed-graph": "^4.3.0",
     "@joint/plus": "^4.3.4",
     "@primeuix/themes": "^3.1.1",
