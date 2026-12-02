@@ -1895,10 +1895,12 @@ export class PlanogramService {
   async unlock(planogramId: number) {
     if (token.value) {
       apiClient.defaults.headers.Authorization = `Bearer ${token.value}`
+      apiClient.defaults.headers['ClaimsAuth'] = idToken.value || ''
     }
+    apiClient.defaults.baseURL = import.meta.env.VITE_API_ROOT + '/api/planograms'
 
     const response = await apiClient
-      .get('/UnLock', { params: { id: planogramId } })
+      .get('/unlock', { params: { id: planogramId } })
       .then((res) => {
         return res.data
       })

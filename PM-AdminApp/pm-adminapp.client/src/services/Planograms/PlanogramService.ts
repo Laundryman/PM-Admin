@@ -83,6 +83,7 @@ export default {
   async unlockPlanogram(planogramId: number): Promise<void> {
     if (token.value) {
       apiClient.defaults.headers.Authorization = `Bearer ${token.value}`
+      apiClient.defaults.headers['ClaimsAuth'] = idToken.value || ''
     }
     await apiClient
       .get('/unlock/', { params: { id: planogramId } })

@@ -2907,7 +2907,7 @@ function closePlanogram() {
     modal
     :closable="false"
     :dismissable-mask="false"
-    class="plan-loading-dialog"
+    class="plan-loading-dialog w-45 bg-transparent"
   >
     <ProgressSpinner />
   </Dialog>
