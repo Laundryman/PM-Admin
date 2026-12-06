@@ -26,7 +26,6 @@ import {
 } from '@/planner/models/Enumerations'
 
 import { useSavePlanogram } from '@/planner/components/composables/savePlanogram.composable'
-import { Menu } from '@/planner/models/Menu'
 import { PartInfo } from '@/planner/models/PartInfo'
 import { Planogram } from '@/planner/models/Planogram'
 import { planmatr } from '@/planner/models/shapes/planmatr-shapes'
@@ -42,7 +41,6 @@ import { PlanogramService } from '@/planner/services/planogram-service'
 import { ValidationService } from '@/planner/services/validation.service'
 import { useClusterStore } from '@/stores/clusterStore'
 import { usePlanogramStore } from '@/stores/planogramStore'
-import { useDialog } from 'primevue/usedialog'
 import { useToast } from 'primevue/usetoast'
 import { defineProps } from 'vue'
 import { useRouter } from 'vue-router'
@@ -57,7 +55,6 @@ const props = defineProps<{
 }>()
 const planogramStore = usePlanogramStore()
 const clusterStore = useClusterStore()
-const dialog = useDialog()
 
 const pageBreakSettings: { color: string; width: number; height: number } = {
   color: '#353535',
@@ -76,7 +73,6 @@ const paper = ref<joint.dia.Paper | null>(null)
 const commandManager = ref<joint.dia.CommandManager | null>(null)
 const paperScroller = ref<joint.ui.PaperScroller | null>(null)
 const paperReady = ref(false)
-const planLoading = ref(true)
 const showSpinner = ref(true)
 const searchGraph = ref<joint.dia.Graph>(new joint.dia.Graph())
 const haloService = new HaloService()
@@ -84,7 +80,6 @@ const keyboardService = new KeyboardService()
 // const toolbarService = ref<ToolbarService | null>(null);
 
 const clipboard = ref<joint.ui.Clipboard | null>(null)
-const keyboard = ref<joint.ui.Keyboard | null>(null)
 const selection = ref<joint.ui.Selection | null>(null)
 const snaplines = ref<joint.ui.Snaplines | null>(null)
 const snaplinesEnabled = ref<boolean>(true)
@@ -92,17 +87,14 @@ const tooltip = ref<joint.ui.Tooltip | null>(null)
 // const utilitiesService = ref<UtilitiesService | null>(null)
 const validator = ref<joint.dia.Validator | null>(null)
 const planogramService = ref<PlanogramService | null>(null)
-const cassetteService = ref<CassetteService | null>(null)
 const planogramRenderService = ref<PlanogramRenderService | null>(null)
 const selectedCell = ref<joint.dia.Cell | null>(null)
-const currSelection = ref<joint.ui.Selection | null>(null)
 const cellSelected = ref(false)
 const ZOOM_SETTINGS = {
   min: 0.2,
   max: 2,
 }
 
-const menuCategories = ref<Menu | null>(null)
 const planogramShelves = ref<PartInfo[]>([])
 const planogramParts = ref<PartInfo[]>([])
 const carcass = ref<planmatr.Carcass | null>(null)
@@ -110,11 +102,8 @@ const stand = ref<Stand>({} as Stand)
 const standLayoutType = ref<number | null>(null)
 const scratchPad = ref<PartInfo[]>([])
 const standId = ref<number | null>(null)
-const planogram = ref<Planogram | null>(null)
 // const standShape = ref<planmatr.Carcass>();
 const planogramName = ref<string | null>(null)
-const planogramId = ref<number | null>(null)
-const clusterId = ref<number | null>(null)
 const currentInspector = ref<joint.ui.Inspector | null>(null)
 const scratchPadHidden = ref<boolean>(false)
 const currentView = ref<number>(0)
@@ -139,8 +128,35 @@ const shapenamespace = {
   },
 }
 
+type PlannerAddOptions = { stencil?: boolean }
+type PlannerPropertyChangeOptions = {
+  propertyPath?: string
+  propertyValue?: string | number | null
+  commandManager?: unknown
+}
+type PlannerItemInfo = { planogramPartId?: number; statusId?: number }
+type PlannerCellData = {
+  id: string | number
+  type: string
+  attributes?: {
+    partInfo?: PlannerItemInfo
+    shelfInfo?: PlannerItemInfo
+  }
+}
+type PlannerSetPropertyOptions = {
+  overwrite?: boolean
+  rewrite?: boolean
+  ignoreCommandManager?: boolean
+  commandManager?: unknown
+  propertyPath?: string
+  propertyValue?: string | number | null
+}
+type PlannerToastEvent = {
+  message: string
+  severity: 'success' | 'info' | 'warn' | 'error'
+}
+
 // const { saving, showScratchPad, finishedSave } = useSavePlanogram(props.appMode, planogramStore.planogram.brandId, planogramStore.planogram.countryId);
-const planogramImageFile = ref<File | null>(null)
 
 // watch(
 //     () => saving.value,
@@ -171,11 +187,11 @@ onMounted(async () => {
     isCluster.value = false
   }
   if (props.appMode === AppMode.Cluster) {
-    let clusterFilter = new ClusterFilter()
+    const clusterFilter = new ClusterFilter()
     clusterFilter.id = props.clusterId
     await clusterStore.initialize(clusterFilter)
   } else {
-    let planogramFilter = new PlanogramFilter()
+    const planogramFilter = new PlanogramFilter()
     planogramFilter.id = props.planogramId
     await planogramStore.initialize(planogramFilter)
   }
@@ -194,30 +210,25 @@ onMounted(async () => {
     //     const ignoredChanges = ['infinitePaper', 'dotGrid', 'snaplines', 'gridSize'];
     //     return !ignoreUndoRedo && !ignoredChanges.some((change) => change === property);
     // }
-    cmdBeforeAdd: function (
-      cmdName: any,
-      cell: any,
-      graph: any,
-      options: { ignoreCommandManager?: any },
-    ) {
-      options = options || {}
-      return !options.ignoreCommandManager
+    cmdBeforeAdd: function (...eventArgs: unknown[]) {
+      const options = eventArgs[2] as { ignoreCommandManager?: boolean } | undefined
+      return !options?.ignoreCommandManager
     },
   })
-  commandManager.value.on('stack:undo', function (opt: any) {
+  commandManager.value.on('stack:undo', function (opt: joint.dia.CommandManager.Command[]) {
     if (selection.value?.collection.length != null) {
-      for (var i = 0; i < selection.value?.collection.length; i++) {
+      for (let i = 0; i < selection.value?.collection.length; i++) {
         selection.value?.collection.remove(selection.value?.collection.models[i])
       }
     }
-    for (var i = 0; i < opt.length; i++) {
+    for (let i = 0; i < opt.length; i++) {
       if (opt[i].action === 'change:partInfo') {
         if (
           opt[i].data.type == 'planmatr.Part.Cassette' ||
           opt[i].data.type == 'planmatr.Part.Shelf'
         ) {
           if (opt[i].options.propertyPath === 'partInfo/notes') {
-            undoNotesIndicator(opt[i], true)
+            undoNotesIndicator(opt[i])
           }
         }
       }
@@ -230,14 +241,14 @@ onMounted(async () => {
     }
   })
 
-  commandManager.value.on('stack:redo', function (opt: any) {
+  commandManager.value.on('stack:redo', function (opt: joint.dia.CommandManager.Command[]) {
     if (selection.value?.collection.length != null) {
-      for (var i = 0; i < selection.value?.collection.length; i++) {
+      for (let i = 0; i < selection.value?.collection.length; i++) {
         selection.value?.collection.remove(selection.value?.collection.models[i])
       }
     }
 
-    for (var i = 0; i < opt.length; i++) {
+    for (let i = 0; i < opt.length; i++) {
       if (opt[i].action === 'add') {
         if (
           opt[i].data.attributes.type == 'planmatr.Part.Cassette' ||
@@ -252,15 +263,15 @@ onMounted(async () => {
           opt[i].data.type == 'planmatr.Part.Shelf'
         ) {
           if (opt[i].options.propertyPath === 'partInfo/notes') {
-            undoNotesIndicator(opt[i], false)
+            undoNotesIndicator(opt[i])
           }
         }
       }
     }
   })
 
-  commandManager.value.on('stack:push', function (opt: any) {
-    for (var i = 0; i < opt.length; i++) {
+  commandManager.value.on('stack:push', function (opt: joint.dia.CommandManager.Command[]) {
+    for (let i = 0; i < opt.length; i++) {
       if (opt[i].action === 'add' && opt[i].batch === true) {
         if (opt[i].data.attributes.type === 'planmatr.Part.Cassette') {
           //then we need to ensure that the data reflects the fact it's a new part (not a copy)
@@ -271,7 +282,7 @@ onMounted(async () => {
           opt[i].data.attributes.shelfInfo.label = ''
 
           opt[i].data.attributes.shelfInfo.planogramShelfId = 0
-          if (isCluster) {
+          if (isCluster.value) {
             opt[i].data.attributes.shelfInfo.clusterShelfId = 0
           }
         }
@@ -289,53 +300,43 @@ onMounted(async () => {
   // graph event listeners
   /////////////////////////////////
 
-  graph.value.on('change:partInfo', function (cell: joint.dia.Cell, partInfo: any, opt: any) {
-    //var thisThing = 'thatThing';
-  })
+  graph.value.on(
+    'add',
+    async (cell: joint.dia.Cell, ...args: [unknown, PlannerAddOptions]) => {
+      const opt = args[1]
+      if (opt.stencil) {
+        const plannerGraph = graph.value as joint.dia.Graph | null
+        const plannerService = planogramService.value
 
-  graph.value.on('add', async (cell: joint.dia.Cell, collection: any, opt: any) => {
-    if (opt.stencil) {
-      const plannerGraph = graph.value as joint.dia.Graph | null
-      const plannerService = planogramService.value
-
-      if (!plannerGraph || !plannerService) {
-        return
-      }
-
-      var cassetteService = new CassetteService()
-      //now we must generate the product types.
-      //generate product types using api
-
-      if (cell.attributes.type === 'planmatr.Part.Cassette') {
-        plannerService.displaySkuCount(plannerGraph)
-        var partId = cell.attributes.partInfo.partId
-        if (cell.attributes.partInfo.facings > 0) {
-          await cassetteService.initialise()
-          await cassetteService
-            .getPartProducts(partId, planogramStore.planogram.id as number)
-            .then(function (data) {
-              gotPartProductData(cell, data)
-              selectedCell.value = cell
-              // var inspectorEl = currentInspector.value?.$el;
-
-              //maxlength value to be derived by shelflength (if it's a shelf) shelf length / 4.5mm ? From Diam
-
-              //self.setInspectorProps(inspectorEl, cell);
-            })
+        if (!plannerGraph || !plannerService) {
+          return
         }
-      } else {
-        selectedCell.value = cell
-        if (cell.attributes.type == 'planmatr.Part.Shelf') {
+
+        const cassetteService = new CassetteService()
+
+        if (cell.attributes.type === 'planmatr.Part.Cassette') {
           plannerService.displaySkuCount(plannerGraph)
+          const partId = cell.attributes.partInfo.partId
+          if (cell.attributes.partInfo.facings > 0) {
+            await cassetteService.initialise()
+            const data = await cassetteService.getPartProducts(
+              partId,
+              planogramStore.planogram.id as number,
+            )
+            gotPartProductData(cell, data)
+            selectedCell.value = cell
+          }
+        } else {
+          selectedCell.value = cell
+          if (cell.attributes.type == 'planmatr.Part.Shelf') {
+            plannerService.displaySkuCount(plannerGraph)
+          }
         }
-        // currentInspector.value.on('render', function () {
-        //     cell.findView(self.paper).render();
-        // });
       }
-    }
-  })
+    },
+  )
 
-  graph.value.on('remove', function (cell: joint.dia.Cell, opt: any) {
+  graph.value.on('remove', function () {
     const plannerGraph = graph.value as joint.dia.Graph | null
     const plannerService = planogramService.value
 
@@ -349,9 +350,11 @@ onMounted(async () => {
   })
   graph.value.on(
     'change:partInfo',
-    function (this: any, cell: joint.dia.Cell, partInfo: any, opt: any) {
-      //this.modelChanged();
-      var self = this
+    function (
+      cell: joint.dia.Cell,
+      partInfo: { statusId: number },
+      opt: PlannerPropertyChangeOptions,
+    ) {
       if (cell.attributes.type === 'planmatr.Part.Cassette') {
         // var cassetteService = new CassetteService;
         if (opt.propertyPath) {
@@ -359,8 +362,8 @@ onMounted(async () => {
           if (opt.propertyPath.includes('Product')) {
             // var inspector = this.currentInspector;
             //get Shades from product
-            var product = cell.attributes.partInfo.products.find(
-              (p: any) => p.productId === opt.propertyValue,
+            const product = cell.attributes.partInfo.products.find(
+              (p: { productId: number }) => p.productId === opt.propertyValue,
             )
             if (product != null) {
               // var shades = product.shades;
@@ -386,8 +389,8 @@ onMounted(async () => {
             } else {
               //commandManager is remembering the original set value - so we need to set it reverse
               if (opt.propertyValue == null || opt.propertyValue == 0) {
-                cell.attributes.planogramInfo.scratchPadId = self.planogram.scratchPadId
-                cell.attributes.partInfo.scratchPadId = self.planogram.scratchPadId
+                cell.attributes.planogramInfo.scratchPadId = planogramStore.planogram.scratchPadId
+                cell.attributes.partInfo.scratchPadId = planogramStore.planogram.scratchPadId
                 cell.attributes.partInfo.planogramShelfId = 0
                 cell.attributes.partInfo.planxShelfId = 0
               } else {
@@ -434,17 +437,13 @@ onMounted(async () => {
           }
 
           if (opt.propertyPath.includes('partInfo/selectedShade')) {
-            var statusColour = ShadeStatusColourEnum[opt.propertyValue]
-            var propertySplit = opt.propertyPath.split('-')
-            var facingNo = propertySplit[propertySplit.length - 1]
-
             if (currentView.value == CurrentView.shade) {
               cell.findView(paper.value as joint.dia.Paper).render()
             }
           }
 
           if (opt.propertyPath.includes('partInfo/statusId')) {
-            var statusColour = StatusColourEnum[partInfo.statusId]
+            const statusColour = StatusColourEnum[partInfo.statusId]
             planogramRenderService.value?.SetStatusColour(
               cell as joint.dia.Element,
               statusColour,
@@ -453,9 +452,9 @@ onMounted(async () => {
             cell.findView(paper.value as joint.dia.Paper).render()
           }
           if (opt.propertyPath.includes('partInfo/selectedStatus')) {
-            var statusColour = ShadeStatusColourEnum[opt.propertyValue]
-            var propertySplit = opt.propertyPath.split('-')
-            var facingNo = propertySplit[propertySplit.length - 1]
+            const statusColour = ShadeStatusColourEnum[opt.propertyValue as number]
+            const propertySplit = opt.propertyPath.split('-')
+            const facingNo = propertySplit[propertySplit.length - 1]
 
             if (currentView.value == CurrentView.shade) {
               if (
@@ -468,7 +467,7 @@ onMounted(async () => {
                   'text/html',
                 )
 
-                var facingElem = cassetteFacingsHtml?.querySelector(
+                const facingElem = cassetteFacingsHtml?.querySelector(
                   'td[data-facingNo="' + facingNo + '"]',
                 ) as HTMLElement
                 facingElem.style.color = statusColour
@@ -488,12 +487,12 @@ onMounted(async () => {
         }
       }
     },
-    this,
   )
 
   graph.value.on(
     'change:attrs',
-    function (this: any, cell: joint.dia.Cell, partInfo: any, opt: any) {
+    function (cell: joint.dia.Cell, ...args: [unknown, PlannerPropertyChangeOptions]) {
+      const opt = args[1]
       if (cell.attributes.type === 'planmatr.Part.Shelf') {
         // var cassetteService = new CassetteService;
         console.log(opt.propertyPath + ' attribute value changed to "' + opt.propertyValue + '"')
@@ -515,12 +514,15 @@ onMounted(async () => {
         cell.findView(paper.value as joint.dia.Paper).render()
       }
     },
-    this,
   )
 
   graph.value.on(
     'change:shelfInfo',
-    function (this: any, cell: joint.dia.Cell, shelfInfo: any, opt: any) {
+    function (
+      cell: joint.dia.Cell,
+      shelfInfo: { statusId: number },
+      opt: PlannerPropertyChangeOptions,
+    ) {
       try {
         if (cell.attributes.type === 'planmatr.Part.Shelf') {
           // var cassetteService = new CassetteService;
@@ -559,7 +561,7 @@ onMounted(async () => {
           }
 
           if (opt.propertyPath.includes('shelfInfo/status')) {
-            var statusColour = StatusColourEnum[shelfInfo.statusId]
+            const statusColour = StatusColourEnum[shelfInfo.statusId]
             //if (self.currentView != CurrentView.render) {
             if (cell.attributes.attrs != undefined && cell.attributes.attrs['body'] != undefined) {
               if (shelfInfo.statusId == 0 || shelfInfo.statusId == null) {
@@ -583,7 +585,10 @@ onMounted(async () => {
           //   cell.findView(paper.value as joint.dia.Paper).render()
           // }
 
-          if (opt.propertyPath.includes('shelfInfo/label')) {
+          if (
+            opt.propertyPath.includes('shelfInfo/label') &&
+            typeof opt.propertyValue === 'string'
+          ) {
             // cell.attributes.shelfInfo.label = opt.propertyValue
             // shelfInfo.label = opt.propertyValue
             setProperty('/label/text', opt.propertyValue, {}, cell)
@@ -596,7 +601,7 @@ onMounted(async () => {
           }
         }
       } catch (e) {
-        var result = 'error'
+        let result = 'error'
         if (typeof e === 'string') {
           result = e
         } else if (e instanceof Error) {
@@ -606,7 +611,6 @@ onMounted(async () => {
         console.log(result)
       }
     },
-    this,
   )
 
   paper.value = new joint.dia.Paper({
@@ -657,11 +661,6 @@ onMounted(async () => {
 
   paper.value.on('cell:contextmenu', (cellView, evt) => {
     renderContextToolbar({ x: evt.clientX ?? 0, y: evt.clientY ?? 0 }, [cellView.model])
-  })
-
-  paper.value.on('cell:mouseover', (cellView, evt) => {
-    //console.log(cellView.getBBox());
-    //going to use this to display a highlight around the cell when hovering over it.
   })
 
   //check the snaplines ui for more settings (can exclude some shapes from the snapping if required)
@@ -745,12 +744,16 @@ onMounted(async () => {
   initializeNavigator()
   // initializeToolbar();
   initializeElementDrop()
+  initializeCassetteOperations()
   initializeKeyboardShortcuts()
   initializeTooltips()
   paperReady.value = true
 })
 
-function gotPartProductData(cell: joint.dia.Cell, partProducts: any) {
+function gotPartProductData(
+  cell: joint.dia.Cell,
+  partProducts: { products: PartInfo['products'] },
+) {
   cell.attributes.partInfo.products = partProducts.products
 }
 
@@ -775,9 +778,6 @@ async function setupStencil() {
   })
 }
 async function loadPlanogram() {
-  const urlParams = new URLSearchParams(window.location.search)
-  // planogramId.value = parseInt(urlParams.get('planogramId') ?? '0', 10);
-  clusterId.value = parseInt(urlParams.get('clusterId') ?? '0', 10)
   const menuService = new MenuService()
   await menuService.initialise()
   const planogramService = new PlanogramService(
@@ -1121,7 +1121,7 @@ async function initializeStand() {
               Math.floor(merchspace / currentStand.shelfIncrement) * currentStand.shelfIncrement
             const unusableSpace = merchspace - avaialableSpace
             const dashArrayIncrement = currentStand.shelfIncrement - 1
-            uprights.forEach(function (upright: any) {
+            uprights.forEach(function (upright) {
               const upr = new planmatr.Upright({
                 attrs: {
                   upright: {
@@ -1198,7 +1198,7 @@ async function initializeStand() {
         carcass.value?.embed(header, { deep: true, ignoreCommandManager: true })
         header.toFront({ ignoreCommandManager: true })
 
-        await displayPlanogram(planogramId.value ?? 0, clusterId.value ?? 0).then(async () => {
+        await displayPlanogram().then(async () => {
           //add validation rules after we load the planogram - to avoid validating the initial placement of the parts
           validator.value?.addRule('change:position', validatePlacement, display)
           validator.value?.addRule('add', validatePlacement, display)
@@ -1230,7 +1230,6 @@ async function initializeScratchPad() {
     paper.value as joint.dia.Paper,
   )
   //let standId = self.standId;
-  //const planogramId = planogramId.value;
   if (!isCluster.value) {
     scratchPad.value = await planoService.getScratchPad(planogramStore.planogram.id ?? 0)
 
@@ -1246,7 +1245,7 @@ async function initializeScratchPad() {
   }
 }
 
-async function displayPlanogram(planogramId: number, clusterId: number) {
+async function displayPlanogram() {
   // const self = this;
 
   const menuService = new MenuService()
@@ -1357,7 +1356,7 @@ function initializeSelection() {
 
   // Initiate selecting when the user grabs the blank area of the paper while the Shift key is pressed.
   // Otherwise, initiate paper pan.
-  paper.value?.on('blank:pointerdown', (evt: joint.dia.Event, _x: number, _y: number) => {
+  paper.value?.on('blank:pointerdown', (evt: joint.dia.Event) => {
     if (keyboard!.isActive('shift', evt)) {
       selection.value?.startSelecting(evt)
     } else {
@@ -1571,10 +1570,6 @@ function selectPrimaryCell(cellView: joint.dia.CellView) {
   cellSelected.value = true
 }
 
-function deleteElement() {
-  alert('Are you sure you want to delete this element?')
-}
-
 function selectPrimaryElement(elementView: joint.dia.ElementView) {
   const element = elementView.model
   const plannerGraph = graph.value as joint.dia.Graph | null
@@ -1600,13 +1595,15 @@ function selectPrimaryElement(elementView: joint.dia.ElementView) {
         halo.removeHandle('clone')
       }
 
-      halo.on('action:clone:pointerdown', function (clone: any) {
+      halo.on('action:clone:pointerdown', function () {
         //we need to release any selection that might be happening here.
         // selection.value?.collection.reset([]);
       })
 
-      halo.on('action:clone:pointerup', function (clone: any) {
-        var model = clone.data[Object.keys(clone.data)[0]].delegatedView.model
+      halo.on(
+        'action:clone:pointerup',
+        function (clone: { data: Record<string, { delegatedView: { model: joint.dia.Cell } }> }) {
+        const model = clone.data[Object.keys(clone.data)[0]].delegatedView.model
         if (model.isElement()) {
           if (model.attributes.type == 'planmatr.Part.Cassette') {
             planogramService.value.displaySkuCount(plannerGraph)
@@ -1625,23 +1622,23 @@ function selectPrimaryElement(elementView: joint.dia.ElementView) {
             model.attributes.hasNotes = false
             model.attributes.attrs.commentIndicator.visibility = 'hidden'
             //need to make updates that will persist with redo/undo
-            var statusColour = StatusColourEnum[model.attributes.partInfo.statusId]
+            const statusColour = StatusColourEnum[model.attributes.partInfo.statusId]
 
             if (currentView.value != CurrentView.render) {
               model.attributes.attrs.body.fill = statusColour
             }
 
-            let modelView = model.findView(paper.value as joint.dia.Paper)
+            const modelView = model.findView(paper.value as joint.dia.Paper)
             if (modelView) {
               modelView.render()
             }
             //need to remove shades from any cloned part.
-            for (var i = 1; i <= model.attributes.partInfo.facings; i++) {
+            for (let i = 1; i <= model.attributes.partInfo.facings; i++) {
               if (model.attributes.partInfo['selectedShade-facing-' + i] != null) {
                 model.attributes.partInfo['selectedShade-facing-' + i] = null
               }
             }
-            let currElement = new joint.dia.Element()
+            const currElement = new joint.dia.Element()
             Object.assign(currElement, model)
             displayItemPlanoView(currElement, '', currentView.value)
           }
@@ -1652,12 +1649,12 @@ function selectPrimaryElement(elementView: joint.dia.ElementView) {
             model.attributes.shelfInfo.planogramShelfId = 0
             model.attributes.shelfInfo.Id = 0
 
-            if (isCluster) {
+            if (isCluster.value) {
               model.attributes.shelfInfo.clusterShelfId = 0
               model.attributes.shelfInfo.id = 0
             }
             model.attributes.attrs['label'].text = ''
-            var view = model.findView(paper.value as joint.dia.Paper)
+            const view = model.findView(paper.value as joint.dia.Paper)
             if (view) {
               view.render()
             }
@@ -1671,7 +1668,8 @@ function selectPrimaryElement(elementView: joint.dia.ElementView) {
             commandManager.value?.storeBatchCommand()
           }
         }
-      })
+        },
+      )
       // halo.on('action:remove:pointerdown', function (this: any, evt: any) {})
 
       // selection.value?.collection.add(element, { silent: true });
@@ -1718,7 +1716,7 @@ function selectPrimaryLink(linkView: joint.dia.LinkView) {
 function initializeElementDrop() {
   paper.value?.on(
     'element:pointerup link:options',
-    (cellView: joint.dia.CellView, evt: joint.dia.Event) => {
+    (cellView: joint.dia.CellView) => {
       // need to ensure we don't do anything on clicking shape types other than shelf or cassette - like carcass for example
       if (cellView.model.attributes.type == 'planx.Part.Shelf') {
         checkIsOnScratchPad(cellView.model)
@@ -1736,13 +1734,13 @@ function initializeElementDrop() {
   )
   selection.value?.on(
     'selection-box:pointerdown',
-    (elementView: joint.dia.ElementView, evt: joint.dia.Event, x: number, y: number) => {
+    () => {
       commandManager.value?.initBatchCommand()
     },
   )
   selection.value?.on(
     'selection-box:pointerup',
-    (elementView: joint.dia.ElementView, evt: joint.dia.Event, x: number, y: number) => {
+    () => {
       //this.commandManager.initBatchCommand();
       if (!selection.value?.collection?.length || selection.value.collection.length == 0) {
         return
@@ -1753,8 +1751,8 @@ function initializeElementDrop() {
             //then we need to ensure all items on the shelf are on the scratchpad or not
             const cassettes = selection.value?.collection.models[i].attributes.embeds
             if (cassettes) {
-              for (var c = 0; c < cassettes.length; c++) {
-                var cassette = graph.value?.getCell(cassettes[c])
+              for (let c = 0; c < cassettes.length; c++) {
+                const cassette = graph.value?.getCell(cassettes[c])
                 if (cassette && cassette.isElement()) {
                   checkIsOnScratchPad(cassette)
                 }
@@ -1828,11 +1826,7 @@ async function initializeToolsAndInspector() {
 }
 
 async function initializeCassetteOperations() {
-  paper.value?.on('blank:pointerdown', function (evt: any, x: any, y: any) {
-    //alert('paperClicked');
-  })
-
-  paper.value?.on('cell:mouseenter', function (cellView: joint.dia.CellView, evt: any) {
+  paper.value?.on('cell:mouseenter', function (cellView: joint.dia.CellView) {
     const cell = cellView.model
     if (cell.attributes.disableMove) {
       cellView.el.style.cursor = 'pointer'
@@ -1841,32 +1835,27 @@ async function initializeCassetteOperations() {
   paper.value?.on('element:pointerdown', (cellView: joint.dia.CellView) => {
     const cell = cellView.model
 
-    if (
-      cell.isElement() &&
-      cell.attributes.type == 'planmatr.Part.Cassette' &&
-      cell.attributes.partInfo.partType != PartTypes.Blanking
-    ) {
-    } else if (cell.isElement() && cell.attributes.type == 'planmatr.Part.Shelf') {
+    if (cell.isElement() && cell.attributes.type == 'planmatr.Part.Shelf') {
       //select all child cassettes of shelf and bring them forward
       //var cellView = this.findViewByModel(cell);
-      var cassettes = cellView.model.attributes.embeds
+      const cassettes = cellView.model.attributes.embeds
       cell.toFront({ ignoreCommandManager: true })
       if (cassettes) {
-        for (var i = 0; i < cassettes.length; i++) {
-          var cassette = graph.value?.getCell(cassettes[i]) as joint.dia.Cell
+        for (let i = 0; i < cassettes.length; i++) {
+          const cassette = graph.value?.getCell(cassettes[i]) as joint.dia.Cell
           if (cassette.isElement()) {
             cassette.toFront({ ignoreCommandManager: true })
           }
         }
-        for (var i = 0; i < cassettes.length; i++) {
-          var cassette = graph.value?.getCell(cassettes[i]) as joint.dia.Cell
+        for (let i = 0; i < cassettes.length; i++) {
+          const cassette = graph.value?.getCell(cassettes[i]) as joint.dia.Cell
           if (cassette.isElement()) {
             if (cassette.attributes.partInfo.partTypeId === PartTypes.FasciaPlate) {
               cassette.toFront({ ignoreCommandManager: true })
             }
           }
         }
-        for (var i = 0; i < cassettes.length; i++) {
+        for (let i = 0; i < cassettes.length; i++) {
           //ensure blanking graphics are on top
           const cassette = graph.value?.getCell(cassettes[i]) as joint.dia.Cell
           if (cassette.isElement()) {
@@ -1880,18 +1869,18 @@ async function initializeCassetteOperations() {
     //}
   })
 
-  paper.value?.on('element:pointerup', (cellView: any, options: any) => {
+  paper.value?.on('element:pointerup', (cellView: joint.dia.CellView) => {
     const cell = cellView.model
     const { collection } = selection.value as joint.ui.Selection
     if (collection.includes(cellView)) {
-      var cassetteService = new CassetteService()
+      const cassetteService = new CassetteService()
       //now we must generate the product types.
       //generate product types using api
       if (cell.attributes.type === 'planmatr.Part.Cassette') {
         // if (typeof (cell.attributes.partInfo.products) === 'string') {
         //   if (cell.attributes.partInfo.facings > 0) {
 
-        var partId = cell.attributes.partInfo.partid
+        const partId = cell.attributes.partInfo.partid
         cassetteService
           .getPartProducts(partId, planogramStore.planogram.id as number)
           .then(function (data) {
@@ -1904,7 +1893,7 @@ async function initializeCassetteOperations() {
     }
   })
 
-  paper.value?.on('element:pointermove', (cellView: joint.dia.CellView, options: any) => {
+  paper.value?.on('element:pointermove', (cellView: joint.dia.CellView) => {
     if (
       cellView.model.attributes.type === 'planmatr.Part.Cassette' ||
       cellView.model.attributes.type === 'planmatr.Part.Shelf'
@@ -1913,14 +1902,16 @@ async function initializeCassetteOperations() {
     }
   })
 
-  graph.value?.on('add', function (cell: joint.dia.Cell, collection: any, opt: any) {
+  graph.value?.on(
+    'add',
+    function (cell: joint.dia.Cell, ...args: [unknown, PlannerAddOptions]) {
+      const opt = args[1]
     // The stencil adds the `stencil` property to the option object with value
     // set to a client id (`cid`) of the stencil view.
     if (opt.stencil) {
       console.log('A cell with id', cell.id, 'was just added to the paper from the stencil.')
-      var halo
-      var cellView = cell.findView(paper.value as joint.dia.Paper)
-      halo = haloService.create(cellView)
+      const cellView = cell.findView(paper.value as joint.dia.Paper)
+      haloService.create(cellView)
 
       //(hide the halo label box with the position info in it)
       // halo?.$box.toggle();
@@ -1937,22 +1928,23 @@ async function initializeCassetteOperations() {
           cell,
           planogramStore.planogram.scratchPadId as number,
         )
-        var cassetteService = new CassetteService()
+        const cassetteService = new CassetteService()
         //now we must generate the product types.
         //generate product types using api
         if (typeof cell.attributes.partInfo.products === 'string') {
-          var partId = cell.attributes.partInfo.partid
+          const partId = cell.attributes.partInfo.partid
           if (cell.attributes.partInfo.facings > 0) {
             cassetteService
               .getPartProducts(partId, planogramStore.planogram.id as number)
               .then(function (data) {
                 gotPartProductData(cell, data)
-              })
+                },
+              )
           }
         }
         //finally change view to be same as currently selected plano view.
-        let currElement = new joint.dia.Element()
-        let element = graph.value?.getCell(cell.attributes.id)
+        const currElement = new joint.dia.Element()
+        const element = graph.value?.getCell(cell.attributes.id)
         Object.assign(currElement, element)
         displayItemPlanoView(currElement, '', currentView.value as CurrentView)
       } else if (cell.isElement() && cell.attributes.type == 'planmatr.Part.Shelf') {
@@ -1963,16 +1955,16 @@ async function initializeCassetteOperations() {
           planogramStore.planogram.scratchPadId as number,
         )
         //finally change view to be same as currently selected plano view.
-        let currElement = new joint.dia.Element()
-        let element = graph.value?.getCell(cell.attributes.id)
+        const currElement = new joint.dia.Element()
+        const element = graph.value?.getCell(cell.attributes.id)
         Object.assign(currElement, element)
         planogramRenderService.value?.displayItemShelf(paper.value as joint.dia.Paper, currElement)
       } else if (
         (cell.isElement() && cell.attributes.partInfo.partTypeId == PartTypes.Blanking) ||
         cell.attributes.partInfo.partTypeId == PartTypes.FasciaPlate
       ) {
-        let currElement = new joint.dia.Element()
-        let element = graph.value?.getCell(cell.attributes.id)
+        const currElement = new joint.dia.Element()
+        const element = graph.value?.getCell(cell.attributes.id)
         Object.assign(currElement, element)
         displayItemPlanoView(currElement, '', currentView.value as CurrentView)
       }
@@ -2049,11 +2041,6 @@ async function savePlanogram() {
       })
   }
   // toggleScratchPad();
-}
-
-function renderPlugin(selector: string, plugin: any): void {
-  ;(paperContainer.value?.querySelector(selector) as HTMLElement).appendChild(plugin.el)
-  plugin.render()
 }
 
 function changeSnapLines(checked: boolean) {
@@ -2386,11 +2373,11 @@ function display(
 }
 
 async function checkIsOnScratchPad(cell: joint.dia.Cell) {
-  var opt = { overwrite: false }
+  const opt = { overwrite: false }
   // var currElement = new joint.dia.Element;
   //const cell = cellView.model;
 
-  var bbox = cell.getBBox()
+  const bbox = cell.getBBox()
 
   //implement overlap of cassettes here if needed
   if (planogramService.value?.partOverlap) {
@@ -2400,7 +2387,7 @@ async function checkIsOnScratchPad(cell: joint.dia.Cell) {
 
   //need to handle updating element based on position here
 
-  const isOnCarcass = graph.value?.findModelsInArea(bbox).filter(function (el: any) {
+  const isOnCarcass = graph.value?.findModelsInArea(bbox).filter(function (el) {
     return el.attributes.type == 'planx.Carcass'
   })
 
@@ -2442,7 +2429,7 @@ async function checkIsOnScratchPad(cell: joint.dia.Cell) {
     } else {
       setProperty('partInfo/scratchPadId', planogramStore.planogram.scratchPadId ?? 0, opt, cell)
       //unembed the cell from the shelf or stand before adding to the scratch pad.
-      var parent = cell.getParentCell()
+      const parent = cell.getParentCell()
       if (parent != null) {
         parent.unembed(cell)
       }
@@ -2521,10 +2508,10 @@ async function checkIsOnScratchPad(cell: joint.dia.Cell) {
   }
 }
 
-function undoNotesIndicator(opt: any, isUndo: boolean) {
-  var data = opt.data
-  let cellId = data.id
-  let cell = graph.value?.getCell(cellId) as joint.dia.Element
+function undoNotesIndicator(opt: joint.dia.CommandManager.Command) {
+  const data = opt.data
+  const cellId = data.id
+  const cell = graph.value?.getCell(cellId) as joint.dia.Element
 
   if (data.type === 'planmatr.Part.Cassette') {
     if (cell.attributes.partInfo.notes == '' || cell.attributes.partInfo.notes == null) {
@@ -2567,23 +2554,23 @@ function undoNotesIndicator(opt: any, isUndo: boolean) {
   }
 }
 
-function updateItemStatus(data: any) {
+function updateItemStatus(data: PlannerCellData) {
   // var self = this;
-  var partInfo
-  var currElement = new joint.dia.Element()
+  let partInfo: PlannerItemInfo | undefined
+  const currElement = new joint.dia.Element()
 
-  let cellId = data.id
-  let cell = graph.value?.getCell(cellId) as joint.dia.Element
+  const cellId = data.id
+  const cell = graph.value?.getCell(cellId) as joint.dia.Element
   Object.assign(currElement, cell)
 
   if (data.type === 'planmatr.Part.Cassette') {
     if (data.attributes) {
-      partInfo = data.attributes.partInfo
+      partInfo = data.attributes?.partInfo
     } else {
       partInfo = cell.attributes.partInfo
     }
   } else if (data.type === 'planmatr.Part.Shelf') {
-    partInfo = data.attributes.shelfInfo
+    partInfo = data.attributes?.shelfInfo
   }
   if (currentView.value != CurrentView.render) {
     if (data.type === 'planmatr.Part.Shelf') {
@@ -2596,17 +2583,17 @@ function updateItemStatus(data: any) {
 
         planogramService.value?.SnapShelfToStand(
           cell,
-          graph.value as any,
+          graph.value as joint.dia.Graph,
           stand.value,
           planogramStore.planogram.scratchPadId as number,
         )
       }
     }
     if (data.type === 'planmatr.Part.Cassette') {
-      if (partInfo.planogramPartId == 0) {
+      if (partInfo?.planogramPartId == 0) {
         cell.attributes.partInfo.notes = ''
         cell.attributes.partInfo.hasNotes = false
-        var inspectorEl = currentInspector.value?.el
+        const inspectorEl = currentInspector.value?.el
         if (inspectorEl) {
           ;(
             inspectorEl.querySelector('[data-attribute="partInfo/notes"]') as HTMLInputElement
@@ -2650,7 +2637,7 @@ function updateItemStatus(data: any) {
 
     if (cell.attributes.attrs != undefined) {
       if (cell.attributes.attrs['.body']) {
-        if (partInfo.statusId == 0) {
+        if (partInfo?.statusId == 0) {
           cell.attributes.attrs['.body']['fill-opacity'] = 1
         } else {
           cell.attributes.attrs['.body']['fill-opacity'] = 0.4
@@ -2668,14 +2655,18 @@ function updateItemStatus(data: any) {
   }
 }
 
-function setProperty(path: string, value: any, opt: any, model: any) {
-  opt = opt || {}
+function setProperty(
+  path: string,
+  value: unknown,
+  opt: PlannerSetPropertyOptions,
+  model: joint.dia.Cell,
+) {
 
   // The model doesn't have to be a JointJS cell necessarily. It could be
   // an ordinary Backbone.Model and such would have no method 'prop'.
   const prop = joint.dia.Cell.prototype.prop
   //var model = this.cassette;
-  let overwrite = opt.overwrite || false
+  const overwrite = opt.overwrite || false
 
   if (value === undefined) {
     // Method prop can't handle undefined values in right way.
@@ -2683,11 +2674,11 @@ function setProperty(path: string, value: any, opt: any, model: any) {
     // set a nested property to undefined.
     joint.dia.Cell.prototype.removeProp.call(model, path, opt)
   } else {
-    let updated
+    let updated: unknown
 
     if (joint.util.isObject(value) && !overwrite) {
-      let current = prop.call(model, path, undefined)
-      let targetType = Array.isArray(value) ? [] : {}
+      const current = prop.call(model, path, undefined)
+      const targetType = Array.isArray(value) ? [] : {}
       updated = joint.util.merge(targetType, current, value)
     } else {
       updated = joint.util.clone(value)
@@ -2700,7 +2691,7 @@ function setProperty(path: string, value: any, opt: any, model: any) {
 
 function setInspectorProps(inspectorEl: HTMLElement, cell: joint.dia.Cell) {
   if (cell.attributes.type == 'planx.Part.Shelf') {
-    let maxLen = cell.attributes.shelfInfo.width / 4.85
+    const maxLen = cell.attributes.shelfInfo.width / 4.85
     ;(
       inspectorEl.querySelector('[data-attribute="attrs/text/text"]') as HTMLInputElement
     ).maxLength = maxLen
@@ -2734,25 +2725,6 @@ function setInspectorProps(inspectorEl: HTMLElement, cell: joint.dia.Cell) {
   }
 }
 
-function displayPlanoView(option: string, index: number) {
-  //console.log('option', option, 'at index', index, 'selected');
-  //var self = this;
-
-  switch (index) {
-    case 0:
-      showCassetteView()
-      break
-    case 1:
-      showShadeView() //.bind(this);
-      break
-    case 2:
-      showRenderView() //.bind(this);
-      break
-    default:
-      showCassetteView()
-      break
-  }
-}
 function displayItemPlanoView(cell: joint.dia.Element, option: string, index: number) {
   switch (index) {
     case 0:
@@ -2777,10 +2749,10 @@ function updateLabel(updatedCell: joint.dia.Cell) {
 }
 function updateShades(updatedCell: joint.dia.Cell) {
   if (updatedCell.attributes.type == 'planmatr.Part.Cassette') {
-    for (var i = 0; i < updatedCell.attributes.partInfo.facings; i++) {
-      let facingProduct = updatedCell.attributes.partInfo['selectedProduct-facing-' + i]
-      let facingShade = updatedCell.attributes.partInfo['selectedShade-facing-' + i]
-      let facingStatus = updatedCell.attributes.partInfo['selectedStatus-facing-' + i]
+    for (let i = 0; i < updatedCell.attributes.partInfo.facings; i++) {
+      const facingProduct = updatedCell.attributes.partInfo['selectedProduct-facing-' + i]
+      const facingShade = updatedCell.attributes.partInfo['selectedShade-facing-' + i]
+      const facingStatus = updatedCell.attributes.partInfo['selectedStatus-facing-' + i]
       if (facingProduct != null && facingShade != null && facingStatus != null) {
         if (selectedCell.value != null) {
           selectedCell.value.prop('partInfo/selectedProduct-facing-' + i, facingProduct, {
@@ -2798,7 +2770,7 @@ function updateShades(updatedCell: joint.dia.Cell) {
       }
     }
     if (currentView.value == CurrentView.shade) {
-      let planogramRenderService = new PlanogramRenderService()
+      const planogramRenderService = new PlanogramRenderService()
       planogramRenderService?.updateShadeView(
         paper.value as joint.dia.Paper,
         selectedCell.value as joint.dia.Element,
@@ -2808,9 +2780,9 @@ function updateShades(updatedCell: joint.dia.Cell) {
   }
 }
 
-function showToast(event: any) {
-  let message = event.message
-  let severity = event.severity
+function showToast(event: PlannerToastEvent) {
+  const message = event.message
+  const severity = event.severity
   toast.add({ severity: severity, summary: message, life: 3000 })
 }
 

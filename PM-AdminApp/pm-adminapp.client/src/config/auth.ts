@@ -3,6 +3,10 @@ import { LogLevel, PublicClientApplication } from '@azure/msal-browser'
 
 export const scopes = [import.meta.env.VITE_AUTH_SCOPE]
 export const graphScopes = [import.meta.env.VITE_USER_SCOPE]
+export const silentRedirectUri = new URL(
+  'silent-redirect.html',
+  new URL(import.meta.env.BASE_URL, window.location.origin),
+).href
 export const config: Configuration = {
   // required
   auth: {

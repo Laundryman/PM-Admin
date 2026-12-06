@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, inject, provide, ref, type Ref } from 'vue'
@@ -15,6 +17,8 @@ const data = vi.hoisted(() => ({
     countries: [],
     layoutStyle: 1,
     shelfIncrement: 10,
+    horizontalPitchCount: 1,
+    horizontalPitchSize: 10,
   },
 }))
 
@@ -58,6 +62,8 @@ const fields = {
   cols: { states: { value: 1, invalid: false, valid: true } },
   rows: { states: { value: 1, invalid: false, valid: true } },
   shelfIncrement: { states: { value: 1, invalid: false, valid: true } },
+  horizontalPitchCount: { states: { value: 1, invalid: false, valid: true } },
+  horizontalPitchSize: { states: { value: 10, invalid: false, valid: true } },
 }
 
 const FormStub = defineComponent({
@@ -118,6 +124,8 @@ describe('EditStand invalid submission', () => {
     data.stand.rowList[0]!.height = 10
     data.stand.layoutStyle = 1
     data.stand.shelfIncrement = 10
+    data.stand.horizontalPitchCount = 1
+    data.stand.horizontalPitchSize = 10
     for (const field of Object.values(fields)) {
       field.states.invalid = false
       field.states.valid = true

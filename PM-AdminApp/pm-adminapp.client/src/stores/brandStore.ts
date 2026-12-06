@@ -3,40 +3,67 @@ import brandService from '@/services/Brands/BrandService'
 import { useLocalStorage } from '@vueuse/core'
 import { acceptHMRUpdate, defineStore, skipHydrate } from 'pinia'
 
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 export const useBrandStore = defineStore('brandStore', () => {
   const brands = ref<Brand[]>([])
   const brandsLoaded = ref<boolean>(false)
   const loadingBrands = ref<boolean>(true)
-  const activeBrand = useLocalStorage('activeBrand', {} as Brand)
+  const activeBrand = ref({} as Brand)
+  const legacyBrand = useLocalStorage('activeBrand', {} as Brand, {
+    listenToStorageChanges: false,
+  })
+  // VueUse pauses writes while handling storage events, which can drop consecutive updates.
+  const lastKnownBrand = useLocalStorage('lastKnownBrand', legacyBrand.value, {
+    flush: 'sync',
+    listenToStorageChanges: false,
+  })
   const selectBrandPH = ref<string>('Loading Brands...')
+  let loadPromise: Promise<void> | null = null
+
+  watch(
+    activeBrand,
+    (brand) => {
+      lastKnownBrand.value = brand
+    },
+    { deep: true, flush: 'sync' },
+  )
 
   async function loadBrands() {
-    if (!brandService.isInitialised) await brandService.initialise()
-    // console.log('Fetching brands...')
-    await brandService
-      .getBrands()
-      .then((data) => {
-        // create brandOptions array for select dropdown
-        brands.value = data.data
-        // let brandOptionsLocal: BrandOption[] = []
-        // for (const brand of brands.value) {
-        //   let brandOption = { name: brand.name, code: brand.id }
-        //   brandOptionsLocal.push(brandOption)
-        // }
-        // console.log('Brand Options:', brandOptionsLocal)
-        // brandOptions.value = brandOptionsLocal
-        // console.log('active brand before check:', activeBrand.value)
-        loadingBrands.value = false
+    if (brandsLoaded.value) return
+    if (loadPromise) return loadPromise
+
+    loadingBrands.value = true
+    selectBrandPH.value = 'Loading Brands...'
+    loadPromise = (async () => {
+      try {
+        if (!brandService.isInitialised) await brandService.initialise()
+        const response = await brandService.getBrands()
+        brands.value = response.data
+        if (activeBrand.value?.id == null && lastKnownBrand.value?.id != null) {
+          const savedBrand = brands.value.find((brand) => brand.id === lastKnownBrand.value.id)
+          if (savedBrand) {
+            activeBrand.value = savedBrand
+          } else {
+            console.warn('Previously selected brand is no longer available.')
+          }
+        }
         brandsLoaded.value = true
         selectBrandPH.value = 'Select a Brand'
-        // console.log('Brands:', brands.value)
-      })
-      .catch((error) => {
-        console.error('Error fetching brands:', error)
-      })
-    // console.log('Completed fetching brands.')
+      } catch (error) {
+        selectBrandPH.value = 'Unable to load brands'
+        console.error('Error loading brands:', error)
+        throw error
+      } finally {
+        loadingBrands.value = false
+      }
+    })()
+
+    try {
+      await loadPromise
+    } finally {
+      loadPromise = null
+    }
   }
 
   return {

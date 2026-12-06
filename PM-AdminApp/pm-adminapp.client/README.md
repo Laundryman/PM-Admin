@@ -25,6 +25,13 @@ See [Vite Configuration Reference](https://vite.dev/config/).
 npm install
 ```
 
+### Silent authentication
+
+Silent token requests use the blank `/silent-redirect.html` page. Register its exact URL as a
+SPA redirect URI in the Microsoft Entra app registration for each application origin, including
+local development. Ensure the hosting server serves this file directly rather than rewriting it
+to `index.html`. Interactive sign-in and token popups continue to use `VITE_AUTH_REDIRECT_URI`.
+
 ### Compile and Hot-Reload for Development
 
 ```sh

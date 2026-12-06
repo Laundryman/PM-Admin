@@ -1,5 +1,6 @@
 import { msal } from '@/services/Identity/auth'
 import { useAuthStore } from '@/stores/auth'
+import { useBrandStore } from '@/stores/brandStore'
 import { createRouter, createWebHistory, type Router, type RouteRecordRaw } from 'vue-router'
 import { VueNavigationClient } from './helpers'
 // ---------------------------------------------------------------------------------------------------------------------
@@ -248,6 +249,13 @@ const router: Router = createRouter({
 // hook MSAL into router
 const client = new VueNavigationClient(router)
 
+async function ensureBrandsLoaded() {
+  const brandStore = useBrandStore()
+  if (!brandStore.brandsLoaded) {
+    await brandStore.loadBrands()
+  }
+}
+
 // set up auth and guard routes
 router.beforeEach(async (to, from, next) => {
   // 404
@@ -266,18 +274,25 @@ router.beforeEach(async (to, from, next) => {
     await auth.initialize(client)
   }
   if (guarded) {
-    // authorised
-    if (auth.account) {
-      await brands.initialise()
-      return next()
+    if (!auth.account) {
+      try {
+        await auth.login()
+      } catch {
+        return next({ name: 'Welcome' })
+      }
     }
 
-    // unauthorised
+    if (!auth.account) return next({ name: 'Welcome' })
+
     try {
-      await auth.login()
+      await brands.initialise()
+      await ensureBrandsLoaded()
+      if (auth.error === 'Unable to load brands. Please try again.') auth.error = ''
       return next()
-    } catch (err) {
-      return next({ name: 'Welcome' })
+    } catch (error) {
+      console.error('Failed to load brands:', error)
+      auth.error = 'Unable to load brands. Please try again.'
+      return next(false)
     }
   }
 
@@ -285,12 +300,13 @@ router.beforeEach(async (to, from, next) => {
   if (auth.account) {
     try {
       await brands.initialise()
+      await ensureBrandsLoaded()
+      if (auth.error === 'Unable to load brands. Please try again.') auth.error = ''
       return next({ name: 'home' })
-    } catch (err) {
-      console.log('Failed to initialize BrandService:', err)
-      auth.account = null
-      auth.setCurrentlyLoggedInUserInfo(null)
-      return next({ name: 'Welcome' })
+    } catch (error) {
+      console.error('Failed to load brands:', error)
+      auth.error = 'Unable to load brands. Please try again.'
+      return next(false)
     }
   }
   next()

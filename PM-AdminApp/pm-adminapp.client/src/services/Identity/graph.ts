@@ -1,4 +1,4 @@
-import { config, graphScopes } from '@/config/auth'
+import { config, graphScopes, silentRedirectUri } from '@/config/auth'
 import type { AccountInfo, AuthenticationResult, SilentRequest } from '@azure/msal-browser'
 import {
   InteractionRequiredAuthError,
@@ -59,7 +59,7 @@ export const Graph = {
     return (
       msal
         // try getting the token silently
-        .acquireTokenSilent(request)
+        .acquireTokenSilent({ ...request, redirectUri: silentRedirectUri })
 
         // attempt login popup if this fails
         .catch(async (error: unknown) => {

@@ -1,4 +1,4 @@
-import { config, scopes } from '@/config/auth'
+import { config, scopes, silentRedirectUri } from '@/config/auth'
 import type {
   AccountInfo,
   AuthenticationResult,
@@ -125,7 +125,7 @@ export const Auth = {
     return (
       msal
         // try getting the token silently
-        .acquireTokenSilent(request)
+        .acquireTokenSilent({ ...request, redirectUri: silentRedirectUri })
 
         // attempt login popup if this fails
         .catch(async (error: unknown) => {
@@ -159,7 +159,7 @@ export const Auth = {
     return (
       msal
         // try getting the token silently
-        .acquireTokenSilent(request)
+        .acquireTokenSilent({ ...request, redirectUri: silentRedirectUri })
 
         // attempt login popup if this fails
         .catch(async (error: unknown) => {
@@ -193,7 +193,7 @@ export const Auth = {
     return (
       msal
         // try getting the token silently
-        .acquireTokenSilent(request)
+        .acquireTokenSilent({ ...request, redirectUri: silentRedirectUri })
 
         // attempt login popup if this fails
         .catch(async (error: unknown) => {
