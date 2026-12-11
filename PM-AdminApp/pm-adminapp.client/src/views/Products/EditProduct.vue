@@ -142,7 +142,7 @@ const initialProductValues = ref({
 onMounted(async () => {
   layout.toggleLoading()
   layout.layoutState.disableBrandSelect = true
-  var productFilter = new ProductFilter()
+  const productFilter = new ProductFilter()
   productFilter.id = Number(router.currentRoute.value.params.id) || 0
   await productStore.initialize(productFilter.id)
 
@@ -254,8 +254,8 @@ onMounted(async () => {
     })
   }
   selectedChildCategory.value = productModel.value.categoryId || null
-  let brandid = brandStore.activeBrand?.id ?? 0
-  let rFilter = new regionFilter()
+  const brandid = brandStore.activeBrand?.id ?? 0
+  const rFilter = new regionFilter()
   rFilter.brandId = brandid
   await locationFilters.getRegions(rFilter).then((response) => {
     regionSelectList.value = response
@@ -288,7 +288,7 @@ function initialiseProductForm() {
 async function onRegionChange(evt: any) {
   countrySelectList.value = await locationFilters.getCountriesForRegions(ms_selectedRegions.value)
   //remove any countries no longer in the list
-  let newSelectList = ms_selectedCountries.value?.filter((countryId) =>
+  const newSelectList = ms_selectedCountries.value?.filter((countryId) =>
     countrySelectList.value?.some((c) => c.id === countryId),
   )
   if (newSelectList) {
@@ -313,7 +313,7 @@ async function onSelectAllRegionsChange() {
   ms_selectedRegions.value = regionSelectList.value?.map((item) => item.id) ?? []
   countrySelectList.value = await locationFilters.getCountriesForRegions(ms_selectedRegions.value)
   //remove any countries no longer in the list
-  let newSelectList = ms_selectedCountries.value?.filter((countryId) =>
+  const newSelectList = ms_selectedCountries.value?.filter((countryId) =>
     countrySelectList.value?.some((c) => c.id === countryId),
   )
   if (newSelectList) {
@@ -344,7 +344,7 @@ function clearRegionSelection() {
 async function onCountryChange(evt: any) {
   // manageSelectedCountries(evt.value)
   multiSelectLists.manageSelectedValues(evt.value, countrySelectList.value ?? [], productModel.value.countries ?? [])
-  let someArray = productModel.value.countries ?? []
+  const someArray = productModel.value.countries ?? []
 
   productModel.value.countriesList = productModel.value.countries?.map((c) => c.id).join(',') || ''
 
@@ -412,7 +412,7 @@ async function onParentCategoryChange() {
 
 async function onChildCategoryChange() {
   if (selectedChildCategory.value) {
-    var productFilter = new ProductFilter()
+    const productFilter = new ProductFilter()
     productFilter.brandId = brandStore.activeBrand?.id ?? 0
     productFilter.categoryId = selectedChildCategory.value
     productModel.value.categoryId = selectedChildCategory.value
@@ -442,7 +442,7 @@ const resolver = ref(zodResolver(baseSchema))
 
 function validateCountrySelection() {
   const countriesField = productFormTemplateRef.value.fields?.['countries']
-  if (!ms_selectedCountries || ms_selectedCountries.value.length === 0) {
+  if (!ms_selectedCountries.value || ms_selectedCountries.value.length === 0) {
     countriesField.states.invalid = true
     countriesField.states.error = { message: 'At least one country is required' }
     return false
@@ -456,11 +456,11 @@ async function onFormSubmit({ valid }: any) {
     return
   }
   if (valid) {
-    let productData = productForm.createProductFormData(productModel)
+    const productData = productForm.createProductFormData(productModel)
     if (imageFile.value) {
       productData.append('imageFile', imageFile.value)
     }
-    var productId = productModel.value.id ?? 0
+    const productId = productModel.value.id ?? 0
     await productStore.saveProduct(productData, productId).then((response) => {
       if (response) {
         toast.add({
